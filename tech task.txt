@@ -1,0 +1,139 @@
+Technical Specification
+2D Platformer Game (Mario-style) — MonoGame / C#
+Project code name: Plumber Quest
+Document version 1.0
+1. Project Overview
+This document defines the technical requirements for developing a 2D side-scrolling platformer game inspired by the classic Super Mario Bros. gameplay formula. The game will be built using the MonoGame framework on the C# / .NET platform. The primary goal is to produce a fully playable single-player platformer that demonstrates solid 2D game architecture, clean code, and a complete gameplay loop (start screen, levels, win / lose states, and score persistence).
+The project is intended both as a learning exercise in low-level 2D game development and as a shippable artifact that can be distributed as a standalone Windows executable.
+1.1. Goals
+•	Primary — Deliver a playable 2D platformer with at least 3 complete levels, a title screen, and a game-over / victory flow.
+•	Secondary — Establish a reusable engine-like code structure that can be extended with additional levels or mechanics without rewriting core systems.
+•	Tertiary — Ship a Windows build (.exe) that runs at a stable 60 FPS on mid-range hardware (Intel i5 / 8 GB RAM).
+1.2. Non-goals
+•	Multiplayer or networking.
+•	Mobile or console ports (PC Windows only in v1.0).
+•	Level editor or user-generated content.
+•	Original music composition (placeholder / royalty-free assets acceptable).
+2. Technology Stack
+Component	Technology / Version
+Language	C# 12 (.NET 8)
+Framework	MonoGame 3.8.2+ (DesktopGL or WindowsDX)
+IDE	Visual Studio 2022 Community or JetBrains Rider
+Content pipeline	MGCB Editor (MonoGame Content Builder)
+Source control	Git + GitHub / GitLab
+Build system	dotnet CLI (cross-platform build)
+Tile editor	Tiled Map Editor (.tmx export)
+Pixel art	Aseprite or Piskel
+Audio tools	Audacity, Bfxr / sfxr for SFX
+Target platform	Windows 10/11, 64-bit
+
+3. Functional Scope
+3.1. Player Character
+•	Movement — Horizontal walk and run (hold shift / run button for ~1.6× speed). Direction changes must include a short deceleration to feel weighty.
+•	Jumping — Variable-height jump: short tap produces a small hop, held button produces full jump. Include coyote time (~100 ms) and a jump buffer (~100 ms) for responsive feel.
+•	States — Idle, walk, run, jump, fall, crouch, hurt, dead, victory.
+•	Power-ups — Minimum of two: Small → Big (size change, one hit of protection), Big → Fire (ability to shoot projectiles). Damage cascades downward (Fire → Big → Small → Death).
+•	Collision — AABB collision with world tiles; separate sensor hitboxes for top-of-head enemy stomps.
+•	Death conditions — Pit fall, enemy contact while small, timer expiration.
+3.2. Physics
+•	Gravity — Constant downward acceleration; separate fall-gravity multiplier (~1.5×) for snappier feel after jump apex.
+•	Terminal velocity — Cap vertical fall speed to avoid tunneling through thin platforms.
+•	Collision resolution — Swept AABB or axis-separated resolution (resolve X then Y) to prevent corner-snagging.
+•	Frame independence — All movement scaled by delta time (GameTime.ElapsedGameTime).
+3.3. Enemies
+•	Walker — Patrols left/right on a platform, turns at edges and walls. Defeated by stomp.
+•	Shell enemy — On stomp, retracts into a shell; second touch kicks the shell as a projectile that kills other enemies.
+•	Flyer — Follows a fixed sine-wave flight path; defeated by stomp or fireball.
+•	Hazard — Static spikes / lava — instant damage, cannot be defeated.
+•	AI — Simple finite state machines (Patrol, Chase, Stunned, Dying).
+3.4. Levels and World
+•	Level count — Minimum 3 levels for v1.0 (World 1-1, 1-2, 1-3) plus a title level and a victory screen.
+•	Level format — Tiled (.tmx) files loaded at runtime; tile layers for background, collision, foreground, and object layer for entity spawns.
+•	Tile size — 16 × 16 pixels, rendered at 3× scale (48 × 48 on-screen).
+•	Camera — Side-scrolling camera that follows the player horizontally with a dead-zone; clamps to level bounds.
+•	Interactables — Coins, question blocks, brick blocks (breakable when Big), warp pipes, flag / goal post.
+3.5. UI / HUD
+•	In-game HUD — Score, coin count, current world-level, remaining time, lives.
+•	Screens — Title / main menu, level-start splash, pause menu, game-over, victory / credits.
+•	Input — Keyboard (arrows + Z/X) and Xbox-style gamepad; rebindable keys are a stretch goal.
+3.6. Audio
+•	Music — Looping background track per level; separate title and game-over tracks.
+•	SFX — Jump, stomp, coin pickup, power-up, hurt, death, block-break, fireball, level-clear.
+•	Mixing — Global music / SFX volume controls; sound must pause with the game.
+ 
+4. Architecture
+4.1. High-level structure
+The game will follow a Game → Scene → Entity pattern. A single MonoGame Game instance owns a SceneManager which controls the active scene (TitleScene, LevelScene, GameOverScene, etc.). Each scene owns its own entity list and camera.
+4.2. Suggested folder structure
+/src   /Core           (Game1.cs, SceneManager, InputManager, AudioManager)   /Scenes         (TitleScene, LevelScene, PauseScene, GameOverScene)   /Entities       (Player, Enemy, Coin, Block, Projectile)   /Physics        (AABB, Collider, World)   /Level          (TiledMapLoader, Tile, Camera)   /UI             (HUD, Menu, Button, Font)   /Utils          (Animation, Spritesheet, Timer) /Content          (MGCB, .tmx, .png, .wav, .mp3)
+4.3. Key systems
+•	SceneManager — Stack-based; supports Push/Pop/Replace. Only the top scene receives Update; all scenes may render (useful for pause overlay).
+•	InputManager — Abstracts keyboard + gamepad behind named actions (Jump, Run, Left, Right, Pause). Tracks pressed / held / released this frame.
+•	AudioManager — Wraps SoundEffect and Song; exposes Play, Loop, Stop, SetVolume.
+•	Physics World — Holds static tile colliders and dynamic entities; resolves collisions each frame using axis-separated AABB.
+•	Animation — Spritesheet + frame list + frame duration; supports loop / once / ping-pong.
+•	Content loading — All textures, sounds, and fonts loaded via the MGCB pipeline; no raw file loads at runtime.
+5. Asset Requirements
+5.1. Visual
+•	Tileset — One main tileset (~64 tiles) covering ground, underground, and castle themes.
+•	Player sprites — Small, Big, and Fire variants; each with idle / walk / run / jump / crouch / hurt animations.
+•	Enemy sprites — Walker, Shell, Flyer, plus defeated-state frames.
+•	Objects — Coins (4-frame spin), question block (idle + used), brick block, pipe, flag.
+•	UI — Pixel font or bitmap font; menu background art; button states.
+5.2. Audio
+•	Music — At least 4 looping tracks (title, overworld, underground, victory).
+•	SFX — 12-15 short effects (see 3.6).
+•	Licensing — All final assets must be original, CC0, or properly licensed. No copyrighted Nintendo assets in shipped build.
+6. Performance & Quality Requirements
+Metric	Target
+Frame rate	60 FPS sustained on mid-range hardware
+Memory footprint	< 300 MB RAM at runtime
+Level load time	< 1 second per level on SSD
+Input latency	< 50 ms from key press to visible response
+Window resolution	640×480 internal, scaled to 1280×720 or 1920×1080
+Crash rate	0 crashes during a full 3-level playthrough
+
+7. Deliverables
+•	Source code in a Git repository with clear commit history and a README.
+•	Windows x64 build as a self-contained folder and a .zip archive.
+•	MGCB content project with all assets properly pipelined.
+•	At least 3 playable levels in .tmx format.
+•	Short design document describing controls, enemies, and power-ups (1-2 pages).
+•	Basic unit tests for physics (AABB resolution) and animation timing.
+8. Development Phases
+Phase	Duration / Outcome
+M1 — Setup & core loop	1 week. MonoGame project builds, window opens, placeholder player sprite moves with keyboard.
+M2 — Physics & collision	1-2 weeks. Gravity, jumping, AABB collision with a hand-built test level.
+M3 — Tilemap & camera	1 week. Load .tmx via Tiled; side-scrolling camera follows player.
+M4 — Player states & power-ups	1-2 weeks. Small/Big/Fire, damage flow, fireball projectile.
+M5 — Enemies & combat	1-2 weeks. Walker, Shell, Flyer AI; stomp mechanics.
+M6 — UI & audio	1 week. HUD, menus, music, SFX.
+M7 — Content & polish	2 weeks. 3 levels, balancing, bug fixing, build packaging.
+Total	8-11 weeks of part-time work
+
+9. Risks & Mitigations
+•	Scope creep — Lock the feature list at v1.0; additional enemies / power-ups go into a v1.1 backlog.
+•	Physics bugs — Invest in unit tests early for AABB resolution; implement a debug overlay that draws colliders.
+•	Asset availability — Use free placeholder art (Kenney.nl, OpenGameArt) from day one so progress is never blocked by art.
+•	Tiled integration — There is no official MonoGame Tiled loader — either write a small .tmx parser or use the MonoGame.Extended.Tiled package.
+•	Content pipeline pain — MGCB is strict about file paths; establish a clean /Content layout on day one and stick to it.
+10. Acceptance Criteria
+•	Player can launch the game, start a new game from the title screen, and reach the end of level 1-3.
+•	All enemies in the enemy list are defeatable (where applicable) and deal damage correctly.
+•	Both power-ups function end-to-end: pickup, visual change, damage cascade, fireball behavior.
+•	Pause, resume, game-over, and victory screens are all reachable via normal gameplay.
+•	The game runs at 60 FPS on the target hardware for a full session.
+•	The game can be built from a clean checkout by running `dotnet build` and `dotnet run` with no manual asset steps.
+Appendix A — Default Control Scheme
+Action	Keyboard / Gamepad
+Move left / right	Arrow keys / Left stick / D-pad
+Jump	Z / A button
+Run / Fire	X / X button (hold)
+Crouch	Down arrow / Down
+Pause	Esc / Start
+
+Appendix B — Recommended Reading
+•	MonoGame official documentation: docs.monogame.net
+•	"Game Programming Patterns" by Robert Nystrom (free online)
+•	"Building a platformer in MonoGame" series — RB Whitaker's Wiki
+•	Celeste's source code (C# / XNA-style) — a gold-standard reference for 2D platformer feel
